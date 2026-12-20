@@ -1,20 +1,20 @@
 @implements IDisposable
 @inject ChatStateService ChatState
 
-<div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+<div class="flex min-h-0 flex-1 flex-col overflow-hidden">
     <!-- Document selector & title header -->
-    <div class="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-col gap-2 shrink-0">
+    <div class="flex shrink-0 flex-col gap-2 border-b border-zinc-200/80 px-4 py-3 dark:border-zinc-800/80">
         <div class="flex items-center justify-between gap-2">
             <input type="text"
                    value="@_title"
                    @oninput="HandleTitleInputAsync"
                    placeholder="Document title..."
-                   class="flex-1 min-w-0 bg-transparent text-sm font-semibold text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none border-b border-transparent focus:border-indigo-500 pb-0.5" />
+                   class="min-w-0 flex-1 border-b border-transparent bg-transparent pb-0.5 text-sm font-semibold text-zinc-900 placeholder-zinc-400 focus:border-indigo-500 focus:outline-none dark:text-zinc-900" />
 
             <button type="button"
                     @onclick="CreateBlankCanvas"
                     title="New blank Canvas"
-                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                    class="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-1 font-medium text-[11px] text-zinc-600 transition-colors hover:bg-zinc-100 dark:text-zinc-500 dark:hover:bg-zinc-800">
                 <i class="fa-solid fa-plus text-[10px]"></i>
                 <span>New</span>
             </button>
@@ -22,13 +22,13 @@
 
         @if (ChatState.Artifacts.Count > 1)
         {
-            <div class="flex items-center gap-1 overflow-x-auto pulpa-scrollbar pb-0.5">
+            <div class="pulpa-scrollbar flex items-center gap-1 overflow-x-auto pb-0.5">
                 @foreach (var doc in ChatState.Artifacts.Take(6))
                 {
                     var isCurrent = doc.Id == ChatState.ActiveCanvas.Id;
                     <button type="button"
                             @onclick="() => SwitchArtifactAsync(doc.Id)"
-                            class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap transition-colors cursor-pointer @(isCurrent ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-medium" : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800")">
+                            class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap transition-colors cursor-pointer @(isCurrent ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-medium" : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-400")">
                         @doc.Title
                     </button>
                 }
@@ -37,7 +37,7 @@
     </div>
 
     <!-- Blazorise RichTextEdit workspace -->
-    <div class="flex-1 min-h-0 overflow-y-auto pulpa-scrollbar pulpa-richtext bg-white dark:bg-zinc-950/60">
+    <div class="pulpa-scrollbar pulpa-richtext min-h-0 flex-1 overflow-y-auto bg-white dark:bg-zinc-950/60">
         <RichTextEdit @ref="_editorRef"
                       Theme="RichTextEditTheme.Snow"
                       PlaceHolder="Write, edit, or format your Canvas document..."
@@ -74,7 +74,7 @@
     </div>
 
     <!-- Footer status & actions -->
-    <div class="px-4 py-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/80 dark:bg-zinc-900 flex items-center justify-between gap-2 shrink-0">
+    <div class="flex shrink-0 items-center justify-between gap-2 border-t border-zinc-200/80 bg-zinc-50/80 px-4 py-2.5 dark:border-zinc-800/80 dark:bg-zinc-900">
         <div class="text-[11px] text-zinc-500 dark:text-zinc-400">
             <span>@WordCount words</span>
             <span class="mx-1">·</span>
@@ -84,7 +84,7 @@
         <div class="flex items-center gap-1.5">
             <button type="button"
                     @onclick="SendCanvasToChat"
-                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer">
+                    class="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition-colors hover:bg-zinc-200/60 dark:border-zinc-700 dark:text-zinc-200 dark:hover:bg-zinc-800">
                 <i class="fa-solid fa-paperclip text-[10px]"></i>
                 <span>Attach to Chat</span>
             </button>

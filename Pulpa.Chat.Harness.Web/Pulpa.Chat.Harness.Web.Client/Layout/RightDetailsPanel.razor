@@ -1,9 +1,10 @@
+@implements IDisposable
 @inject ChatStateService ChatState
 
 <!-- Backdrop on smaller screens when right panel is open -->
 @if (ChatState.IsRightPanelOpen)
 {
-    <div class="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 xl:hidden"
+    <div class="backdrop-blur-xs fixed inset-0 z-40 bg-black/40 xl:hidden"
          @onclick="ChatState.CloseRightPanel"></div>
 }
 
@@ -11,8 +12,8 @@
     @if (ChatState.IsRightPanelOpen)
     {
         <!-- Segmented top header -->
-        <div class="h-12 shrink-0 px-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2 select-none">
-            <div class="inline-flex items-center p-0.5 rounded-xl bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800">
+        <div class="flex h-12 shrink-0 items-center justify-between gap-2 border-b border-zinc-200/80 px-3 select-none dark:border-zinc-800/80">
+            <div class="inline-flex items-center rounded-xl border border-zinc-200/80 bg-zinc-200/70 p-0.5 dark:border-zinc-800 dark:bg-zinc-900">
                 <button type="button"
                         @onclick="() => ChatState.OpenRightPanel(RightPanelTab.Canvas)"
                         class="@GetTabClasses(RightPanelTab.Canvas)">
@@ -36,13 +37,13 @@
             <button type="button"
                     @onclick="ChatState.CloseRightPanel"
                     title="Close panel"
-                    class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                    class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-zinc-500 transition-colors hover:bg-zinc-200/70 hover:text-zinc-900 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
                 <i class="fa-solid fa-xmark text-sm"></i>
             </button>
         </div>
 
         <!-- Active tab view -->
-        <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+        <div class="flex min-h-0 flex-1 flex-col overflow-hidden">
             @switch (ChatState.ActiveRightTab)
             {
                 case RightPanelTab.Canvas:
@@ -60,6 +61,21 @@
 </aside>
 
 @code {
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+
     private string PanelClasses
     {
         get
@@ -79,7 +95,7 @@
         var active = ChatState.ActiveRightTab == tab;
         const string baseCss = "inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer";
         return active
-            ? $"{baseCss} bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs"
+            ? $"{baseCss} bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-900 shadow-2xs"
             : $"{baseCss} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200";
     }
 }

@@ -1,42 +1,43 @@
+@implements IDisposable
 @inject ChatStateService ChatState
 @inject IJSRuntime JS
 
-<div class="w-full max-w-3xl mx-auto px-3 sm:px-4 z-20">
+<div class="z-20 mx-auto w-full max-w-3xl px-3 sm:px-4">
     <!-- Hidden file input triggered cleanly by label in DynamicContentMenu -->
     <InputFile id="@_fileInputId"
                OnChange="HandleFilesSelectedAsync"
                multiple
                class="hidden" />
 
-    <div class="relative rounded-3xl border border-zinc-300/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/95 shadow-lg shadow-zinc-900/5 dark:shadow-black/30 focus-within:border-indigo-500/70 dark:focus-within:border-indigo-500/60 transition-all">
+    <div class="relative rounded-3xl border border-zinc-300/90 bg-white shadow-lg shadow-zinc-900/5 transition-all focus-within:border-indigo-500/70 dark:border-zinc-800 dark:bg-zinc-900/95 dark:shadow-black/30 dark:focus-within:border-indigo-500/60">
         <!-- Pending attachments & active context pills -->
         @if (ChatState.PendingAttachments.Count > 0 || ChatState.EnabledPlugins.Count > 0)
         {
-            <div class="px-3.5 pt-3 pb-1 flex flex-wrap items-center gap-1.5">
+            <div class="flex flex-wrap items-center gap-1.5 px-3.5 pt-3 pb-1">
                 @foreach (var attachment in ChatState.PendingAttachments)
                 {
-                    <div class="inline-flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-800 dark:text-zinc-200 max-w-56">
+                    <div class="inline-flex max-w-56 items-center gap-2 rounded-xl border border-zinc-200 bg-zinc-100 py-1 pr-1.5 pl-2.5 text-xs text-zinc-800 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200">
                         @if (attachment.Kind == AttachmentKind.Image && !string.IsNullOrEmpty(attachment.PreviewDataUrl))
                         {
-                            <img src="@attachment.PreviewDataUrl" alt="@attachment.Name" class="w-5 h-5 rounded object-cover shrink-0" />
+                            <img src="@attachment.PreviewDataUrl" alt="@attachment.Name" class="h-5 w-5 shrink-0 rounded object-cover" />
                         }
                         else if (attachment.Kind == AttachmentKind.Canvas)
                         {
-                            <i class="fa-solid fa-pen-ruler text-indigo-500 text-[11px] shrink-0"></i>
+                            <i class="fa-solid fa-pen-ruler shrink-0 text-indigo-500 text-[11px]"></i>
                         }
                         else if (attachment.Kind == AttachmentKind.Code)
                         {
-                            <i class="fa-solid fa-code text-emerald-500 text-[11px] shrink-0"></i>
+                            <i class="fa-solid fa-code shrink-0 text-emerald-500 text-[11px]"></i>
                         }
                         else
                         {
-                            <i class="fa-regular fa-file-lines text-sky-500 text-[11px] shrink-0"></i>
+                            <i class="fa-regular fa-file-lines shrink-0 text-sky-500 text-[11px]"></i>
                         }
 
                         <span class="truncate font-medium">@attachment.Name</span>
                         @if (!string.IsNullOrEmpty(attachment.FormattedSize))
                         {
-                            <span class="text-[10px] text-zinc-400 shrink-0">@attachment.FormattedSize</span>
+                            <span class="shrink-0 text-[10px] text-zinc-400">@attachment.FormattedSize</span>
                         }
 
                         <button type="button"
@@ -70,17 +71,17 @@
                       @oninput="HandleInputAsync"
                       @onkeydown="HandleKeyDownAsync"
                       placeholder="Ask Pulpa anything, or press + to add files, Canvas, code, or PDF workflows..."
-                      class="w-full resize-none bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none leading-relaxed max-h-52 overflow-y-hidden"></textarea>
+                      class="max-h-52 w-full resize-none overflow-y-hidden bg-transparent text-sm leading-relaxed text-zinc-900 placeholder-zinc-400 focus:outline-none dark:text-zinc-900 dark:placeholder-zinc-500"></textarea>
         </div>
 
         <!-- Bottom toolbar inside composer -->
-        <div class="px-3 pb-2.5 pt-1 flex items-center justify-between gap-2">
+        <div class="flex items-center justify-between gap-2 px-3 pt-1 pb-2.5">
             <!-- Left: Dynamic '+' button + quick shortcuts -->
             <div class="relative flex items-center gap-1">
                 <button type="button"
                         @onclick="TogglePlusMenu"
                         title="Add content or tools"
-                        class="w-8 h-8 rounded-full inline-flex items-center justify-center border border-zinc-200 dark:border-zinc-700/80 bg-zinc-100/80 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-all cursor-pointer @(_isPlusMenuOpen ? "rotate-45 bg-indigo-500/15 border-indigo-500/40 text-indigo-500" : "")">
+                        class="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full border border-zinc-200 bg-zinc-100/80 text-zinc-700 transition-all hover:bg-zinc-200 dark:border-zinc-700/80 dark:bg-zinc-800/90 dark:text-zinc-200 dark:hover:bg-zinc-700 @(_isPlusMenuOpen ? "rotate-45 bg-indigo-500/15 border-indigo-500/40 text-indigo-500" : "")">
                     <i class="fa-solid fa-plus text-xs"></i>
                 </button>
 
@@ -92,7 +93,7 @@
                 <button type="button"
                         @onclick="ChatState.AttachActiveCanvasToComposer"
                         title="Attach active Canvas document to message"
-                        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                        class="hidden cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 font-medium text-[11px] text-zinc-500 transition-colors hover:bg-zinc-100 hover:text-zinc-900 sm:inline-flex dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100">
                     <i class="fa-solid fa-pen-ruler text-[10px]"></i>
                     <span>Attach Canvas</span>
                 </button>
@@ -100,7 +101,7 @@
 
             <!-- Right: Character hint & Send / Stop button -->
             <div class="flex items-center gap-2">
-                <span class="hidden md:inline text-[11px] text-zinc-400 dark:text-zinc-500 select-none">
+                <span class="hidden text-[11px] text-zinc-400 select-none md:inline dark:text-zinc-500">
                     Enter to send · Shift+Enter new line
                 </span>
 
@@ -109,7 +110,7 @@
                     <button type="button"
                             @onclick="ChatState.StopStreaming"
                             title="Stop generating"
-                            class="w-9 h-9 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 inline-flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity cursor-pointer">
+                            class="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full bg-zinc-900 text-white shadow-sm transition-opacity hover:opacity-90 dark:bg-zinc-100 dark:text-zinc-900">
                         <i class="fa-solid fa-stop text-xs"></i>
                     </button>
                 }
@@ -120,7 +121,7 @@
                             disabled="@(!canSend)"
                             @onclick="SubmitAsync"
                             title="Send message"
-                            class="w-9 h-9 rounded-full inline-flex items-center justify-center transition-all @(canSend ? "bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm cursor-pointer" : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed")">
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-full transition-all @(canSend ? "bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm cursor-pointer" : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed")">
                         <i class="fa-solid fa-arrow-up text-xs"></i>
                     </button>
                 }
@@ -128,8 +129,8 @@
         </div>
     </div>
 
-    <div class="mt-1.5 text-center text-[11px] text-zinc-400 dark:text-zinc-500 select-none">
-        Pulpa Chat runs on Blazor InteractiveAuto · Verify important outputs in Canvas &amp; PDF Studio.
+    <div class="mt-1.5 text-center text-[11px] text-zinc-400 select-none dark:text-zinc-500">
+        AI can give incorrect answers.
     </div>
 </div>
 
@@ -137,6 +138,21 @@
     private readonly string _fileInputId = $"pulpa-file-{Guid.NewGuid():N}";
     private ElementReference _textareaRef;
     private bool _isPlusMenuOpen;
+
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
 
     private void TogglePlusMenu() => _isPlusMenuOpen = !_isPlusMenuOpen;
 

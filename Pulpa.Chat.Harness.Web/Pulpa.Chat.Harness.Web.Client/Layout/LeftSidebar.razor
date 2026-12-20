@@ -1,16 +1,17 @@
+@implements IDisposable
 @inject ChatStateService ChatState
 
 <!-- Mobile backdrop -->
 @if (ChatState.IsMobileLeftDrawerOpen)
 {
-    <div class="fixed inset-0 bg-black/50 backdrop-blur-xs z-40 lg:hidden"
+    <div class="backdrop-blur-xs fixed inset-0 z-40 bg-black/50 lg:hidden"
          @onclick="() => ChatState.SetMobileLeftDrawer(false)"></div>
 }
 
 <!-- Left sidebar: responsive slide-over on mobile, collapsible rail on desktop -->
 <aside class="@SidebarClasses">
     <!-- Top action: New Conversation -->
-    <div class="p-2.5 shrink-0 flex flex-col gap-2">
+    <div class="flex shrink-0 flex-col gap-2 p-2.5">
         @if (IsCompactDesktop)
         {
             <button type="button"
@@ -25,12 +26,12 @@
             <div class="flex items-center gap-1.5">
                 <button type="button"
                         @onclick="() => ChatState.StartNewConversation()"
-                        class="flex-1 inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs font-semibold shadow-xs transition-all cursor-pointer">
+                        class="flex-1 inline-flex items-center justify-between px-3.5 py-2.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 dark:bg-zinc-700   text-white dark:text-zinc-900 text-xs font-semibold shadow-xs transition-all cursor-pointer">
                     <span class="inline-flex items-center gap-2">
                         <i class="fa-solid fa-plus text-xs"></i>
                         <span>New chat</span>
                     </span>
-                    <kbd class="hidden sm:inline-block text-[10px] font-normal opacity-65">Ctrl+N</kbd>
+                    <kbd class="hidden font-normal text-[10px] opacity-65 sm:inline-block">Ctrl+N</kbd>
                 </button>
 
                 <!-- Mobile close drawer button -->
@@ -43,7 +44,7 @@
 
             <!-- Search conversations -->
             <div class="relative">
-                <i class="fa-solid fa-magnifying-glass absolute left-3 top-1/2 -translate-y-1/2 text-[11px] text-zinc-400"></i>
+                <i class="fa-solid fa-magnifying-glass absolute top-1/2 left-3 -translate-y-1/2 text-[11px] text-zinc-400"></i>
                 <input type="text"
                        value="@ChatState.SearchQuery"
                        @oninput="e => ChatState.SetSearchQuery(e.Value?.ToString() ?? string.Empty)"
@@ -62,7 +63,7 @@
     </div>
 
     <!-- Center scrollable conversation history -->
-    <div class="flex-1 min-h-0 overflow-y-auto pulpa-scrollbar px-2 py-1">
+    <div class="pulpa-scrollbar min-h-0 flex-1 overflow-y-auto px-2 py-1">
         @if (IsCompactDesktop)
         {
             <div class="flex flex-col items-center gap-1.5 pt-1">
@@ -72,7 +73,7 @@
                     <button type="button"
                             @onclick="() => ChatState.SelectConversation(conv.Id)"
                             title="@conv.Title"
-                            class="w-10 h-10 rounded-xl flex items-center justify-center text-xs transition-colors cursor-pointer @(isActive ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-semibold" : "text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60")">
+                            class="w-10 h-10 rounded-xl flex items-center justify-center text-xs transition-colors cursor-pointer @(isActive ? "bg-zinc-200 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-900 font-semibold" : "text-zinc-500 dark:text-zinc-400 hover:bg-zinc-200/60 dark:hover:bg-zinc-800/60")">
                         <i class="@(conv.IsPinned ? "fa-solid fa-thumbtack text-[11px]" : "fa-regular fa-message text-xs")"></i>
                     </button>
                 }
@@ -83,7 +84,7 @@
             @if (PinnedConversations.Count > 0)
             {
                 <div class="mb-3">
-                    <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    <div class="px-2.5 py-1 font-semibold tracking-wider text-[10px] text-zinc-400 uppercase dark:text-zinc-500">
                         Pinned
                     </div>
                     @foreach (var conv in PinnedConversations)
@@ -96,7 +97,7 @@
             @if (RecentConversations.Count > 0)
             {
                 <div>
-                    <div class="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    <div class="px-2.5 py-1 font-semibold tracking-wider text-[10px] text-zinc-400 uppercase dark:text-zinc-500">
                         Recent Chats
                     </div>
                     @foreach (var conv in RecentConversations)
@@ -115,7 +116,7 @@
     </div>
 
     <!-- Bottom navigation: Plugins, PDF Studio, Settings -->
-    <div class="p-2 shrink-0 border-t border-zinc-200/80 dark:border-zinc-800/80 flex flex-col gap-1">
+    <div class="flex shrink-0 flex-col gap-1 border-t border-zinc-200/80 p-2 dark:border-zinc-800/80">
         @if (IsCompactDesktop)
         {
             <button type="button"
@@ -125,7 +126,7 @@
                 <i class="fa-solid fa-puzzle-piece text-sm"></i>
                 @if (ChatState.EnabledPlugins.Count > 0)
                 {
-                    <span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-indigo-500"></span>
+                    <span class="absolute top-1.5 right-1.5 h-2 w-2 rounded-full bg-indigo-500"></span>
                 }
             </button>
 
@@ -149,10 +150,10 @@
                     @onclick="() => ChatState.SetPluginsModal(true)"
                     class="w-full px-3 py-2 rounded-xl flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
                 <span class="inline-flex items-center gap-2.5">
-                    <i class="fa-solid fa-puzzle-piece text-indigo-500 w-4 text-center"></i>
+                    <i class="fa-solid fa-puzzle-piece w-4 text-center text-indigo-500"></i>
                     <span>Plugins</span>
                 </span>
-                <span class="px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-indigo-500/15 text-indigo-600 dark:text-indigo-300">
+                <span class="rounded-full bg-indigo-500/15 px-1.5 py-0.5 font-semibold text-[10px] text-indigo-600 dark:text-indigo-300">
                     @ChatState.EnabledPlugins.Count active
                 </span>
             </button>
@@ -161,7 +162,7 @@
                     @onclick="() => ChatState.OpenRightPanel(RightPanelTab.Pdf)"
                     class="w-full px-3 py-2 rounded-xl flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
                 <span class="inline-flex items-center gap-2.5">
-                    <i class="fa-solid fa-file-pdf text-rose-500 w-4 text-center"></i>
+                    <i class="fa-solid fa-file-pdf w-4 text-center text-rose-500"></i>
                     <span>PDF Preview &amp; Export</span>
                 </span>
                 <span class="text-[10px] text-zinc-400">A4</span>
@@ -171,7 +172,7 @@
                     @onclick="() => ChatState.SetSettingsModal(true)"
                     class="w-full px-3 py-2 rounded-xl flex items-center justify-between text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200/70 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
                 <span class="inline-flex items-center gap-2.5">
-                    <i class="fa-solid fa-gear text-zinc-400 w-4 text-center"></i>
+                    <i class="fa-solid fa-gear w-4 text-center text-zinc-400"></i>
                     <span>Settings</span>
                 </span>
                 <i class="fa-solid fa-chevron-right text-[10px] text-zinc-400"></i>
@@ -181,6 +182,21 @@
 </aside>
 
 @code {
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+
     private bool IsCompactDesktop => ChatState.IsLeftSidebarCollapsed && !ChatState.IsMobileLeftDrawerOpen;
 
     private string SidebarClasses
@@ -222,7 +238,7 @@
     private RenderFragment RenderConversationRow(Conversation conv) => __builder =>
     {
         var isActive = conv.Id == ChatState.ActiveConversation.Id;
-        <div class="group relative flex items-center rounded-xl mb-0.5 transition-colors @(isActive ? "bg-zinc-200/90 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium" : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50 hover:text-zinc-900 dark:hover:text-zinc-200")">
+        <div class="group relative mb-0.5 flex items-center rounded-xl transition-colors @(isActive ? "bg-zinc-200/90 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 font-medium" : "text-zinc-600 dark:text-zinc-400 hover:bg-zinc-200/50 dark:hover:bg-zinc-800/50 hover:text-zinc-900 dark:hover:text-zinc-200")">
             <button type="button"
                     @onclick="() => ChatState.SelectConversation(conv.Id)"
                     class="flex-1 min-w-0 text-left px-3 py-2 flex items-center gap-2.5 text-xs cursor-pointer">
@@ -230,7 +246,7 @@
                 <span class="truncate">@conv.Title</span>
             </button>
 
-            <div class="hidden group-hover:flex items-center gap-0.5 pr-1.5">
+            <div class="hidden items-center gap-0.5 pr-1.5 group-hover:flex">
                 <button type="button"
                         @onclick="() => ChatState.TogglePinConversationAsync(conv.Id)"
                         @onclick:stopPropagation="true"

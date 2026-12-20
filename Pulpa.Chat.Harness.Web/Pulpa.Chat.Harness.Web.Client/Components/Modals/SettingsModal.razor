@@ -1,3 +1,4 @@
+@implements IDisposable
 @inject ChatStateService ChatState
 
 @if (ChatState.IsSettingsModalOpen)
@@ -118,6 +119,22 @@
 @code {
     private UserSettings _draft = new();
     private bool _wasOpen;
+
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+    {
+        SyncDraftIfJustOpened();
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
 
     protected override void OnParametersSet()
     {

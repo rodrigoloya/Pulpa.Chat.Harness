@@ -81,7 +81,7 @@
 }
 
 .dark .pulpa-richtext .ql-editor {
-  color: #f4f4f5;
+  color: rgb(10,10,10);
 }
 
 .dark .pulpa-richtext .ql-editor.ql-blank::before {
