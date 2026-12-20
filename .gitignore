@@ -361,3 +361,7 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+#tailwind build output
+/Pulpa.Chat.Harness.Web/Pulpa.Chat.Harness.Web/wwwroot/app.css
+/Pulpa.Chat.Harness.Web/Pulpa.Chat.Harness.Web/wwwroot/app.generated.css
