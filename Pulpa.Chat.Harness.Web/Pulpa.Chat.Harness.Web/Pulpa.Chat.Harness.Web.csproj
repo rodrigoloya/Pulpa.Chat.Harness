@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Blazorise.Icons.FontAwesome" Version="2.4.5" />
+    <PackageReference Include="Blazorise.RichTextEdit" Version="2.4.5" />
     <PackageReference Include="Blazorise.Tailwind" Version="2.4.5" />
     <ProjectReference Include="..\Pulpa.Chat.Harness.Web.Client\Pulpa.Chat.Harness.Web.Client.csproj" />
     <PackageReference Include="Microsoft.AspNetCore.Components.WebAssembly.Server" Version="10.0.15" />

@@ -1,7 +1,4 @@
-using Blazorise;
-using Blazorise.Icons.FontAwesome;
-using Blazorise.Tailwind;
-using Pulpa.Chat.Harness.Web.Client.Pages;
+using Pulpa.Chat.Harness.Web.Client.Services;
 using Pulpa.Chat.Harness.Web.Components;
 
 internal class Program
@@ -10,15 +7,12 @@ internal class Program
     {
         var builder = WebApplication.CreateBuilder(args);
 
-        // Add services to the container.
+        // Add Razor Components with Interactive Server + Interactive WebAssembly (Render Mode Auto)
         builder.Services.AddRazorComponents()
             .AddInteractiveServerComponents()
             .AddInteractiveWebAssemblyComponents();
 
-        builder.Services
-            .AddBlazorise()
-            .AddTailwindProviders()
-            .AddFontAwesomeIcons();
+        builder.Services.AddPulpaChatServices();
 
         var app = builder.Build();
 
@@ -30,9 +24,9 @@ internal class Program
         else
         {
             app.UseExceptionHandler("/Error", createScopeForErrors: true);
-            // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
             app.UseHsts();
         }
+
         app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
         app.UseHttpsRedirection();
 
