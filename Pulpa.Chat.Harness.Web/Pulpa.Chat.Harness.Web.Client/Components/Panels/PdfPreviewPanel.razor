@@ -1,0 +1,134 @@
+@implements IDisposable
+@inject ChatStateService ChatState
+@inject IPdfExportService PdfService
+
+<div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+    <!-- PDF controls toolbar -->
+    <div class="px-4 py-2.5 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-wrap items-center justify-between gap-2 shrink-0">
+        <!-- Source selector: Active Canvas vs Full Chat -->
+        <div class="inline-flex items-center p-0.5 rounded-lg bg-zinc-100 dark:bg-zinc-800 text-[11px] font-medium">
+            <button type="button"
+                    @onclick="() => _useConversationTranscript = false"
+                    class="px-2.5 py-1 rounded-md transition-colors cursor-pointer @(!_useConversationTranscript ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-2xs" : "text-zinc-500 dark:text-zinc-400")">
+                Canvas Doc
+            </button>
+            <button type="button"
+                    @onclick="() => _useConversationTranscript = true"
+                    class="px-2.5 py-1 rounded-md transition-colors cursor-pointer @(_useConversationTranscript ? "bg-white dark:bg-zinc-700 text-zinc-900 dark:text-zinc-100 shadow-2xs" : "text-zinc-500 dark:text-zinc-400")">
+                Chat Transcript
+            </button>
+        </div>
+
+        <!-- Orientation toggle -->
+        <div class="inline-flex items-center gap-1 text-[11px]">
+            <button type="button"
+                    @onclick='() => _orientation = "portrait"'
+                    title="Portrait A4"
+                    class="px-2 py-1 rounded-lg border transition-colors cursor-pointer @(_orientation == "portrait" ? "border-indigo-500/50 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300" : "border-zinc-200 dark:border-zinc-700 text-zinc-500")">
+                Portrait
+            </button>
+            <button type="button"
+                    @onclick='() => _orientation = "landscape"'
+                    title="Landscape A4"
+                    class="px-2 py-1 rounded-lg border transition-colors cursor-pointer @(_orientation == "landscape" ? "border-indigo-500/50 bg-indigo-500/10 text-indigo-600 dark:text-indigo-300" : "border-zinc-200 dark:border-zinc-700 text-zinc-500")">
+                Landscape
+            </button>
+        </div>
+    </div>
+
+    <!-- Live A4 paper sheet preview -->
+    <div class="flex-1 min-h-0 overflow-y-auto pulpa-scrollbar bg-zinc-200/70 dark:bg-zinc-950 p-4 sm:p-6">
+        <div class="mx-auto bg-white text-zinc-900 rounded-md shadow-xl border border-zinc-300/80 p-6 sm:p-8 transition-all @(_orientation == "landscape" ? "max-w-full" : "max-w-[380px] sm:max-w-[410px] min-h-[540px]")">
+            <div class="pb-3 mb-4 border-b border-zinc-200 flex items-center justify-between text-[10px]">
+                <span class="font-bold uppercase tracking-widest text-indigo-600">Pulpa Chat Studio</span>
+                <span class="text-zinc-400">A4 @(_orientation.ToUpperInvariant())</span>
+            </div>
+
+            <h1 class="text-lg font-bold text-zinc-950 mb-3 leading-snug">
+                @DocumentTitle
+            </h1>
+
+            <div class="pulpa-prose text-xs text-zinc-800 leading-relaxed">
+                @((MarkupString)DocumentHtml)
+            </div>
+        </div>
+    </div>
+
+    <!-- Export actions footer -->
+    <div class="px-4 py-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/80 dark:bg-zinc-900 flex items-center justify-between gap-2 shrink-0">
+        <span class="text-[11px] text-zinc-500 dark:text-zinc-400">
+            @(_isExporting ? "Generating PDF..." : "Ready for A4 export")
+        </span>
+
+        <div class="flex items-center gap-1.5">
+            <button type="button"
+                    @onclick="PrintAsync"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer">
+                <i class="fa-solid fa-print text-[11px]"></i>
+                <span>Print</span>
+            </button>
+
+            <button type="button"
+                    disabled="@_isExporting"
+                    @onclick="DownloadPdfAsync"
+                    class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-500 disabled:opacity-50 text-white text-xs font-medium shadow-2xs transition-colors cursor-pointer">
+                <i class="fa-solid fa-download text-[11px]"></i>
+                <span>Download PDF</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool _useConversationTranscript;
+    private string _orientation = "portrait";
+    private bool _isExporting;
+
+    private string DocumentTitle =>
+        _useConversationTranscript ? ChatState.ActiveConversation.Title : ChatState.ActiveCanvas.Title;
+
+    private string DocumentHtml =>
+        _useConversationTranscript ? ChatState.BuildConversationHtmlForPdf() : ChatState.ActiveCanvas.HtmlContent;
+
+    protected override void OnInitialized()
+    {
+        _orientation = ChatState.Settings.PdfOrientation;
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    private async Task DownloadPdfAsync()
+    {
+        _isExporting = true;
+        StateHasChanged();
+
+        try
+        {
+            var slug = System.Text.RegularExpressions.Regex
+                .Replace(DocumentTitle.ToLowerInvariant(), "[^a-z0-9]+", "-")
+                .Trim('-');
+            if (string.IsNullOrWhiteSpace(slug)) slug = "pulpa-document";
+
+            await PdfService.ExportHtmlToPdfAsync(DocumentHtml, DocumentTitle, $"{slug}.pdf", _orientation);
+        }
+        finally
+        {
+            _isExporting = false;
+            StateHasChanged();
+        }
+    }
+
+    private async Task PrintAsync()
+    {
+        await PdfService.PrintHtmlDocumentAsync(DocumentHtml, DocumentTitle, _orientation);
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+}

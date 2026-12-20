@@ -1,0 +1,53 @@
+@implements IDisposable
+@inject ChatStateService ChatState
+@inject IJSRuntime JS
+
+<div @ref="_scrollContainerRef"
+     class="flex-1 min-h-0 overflow-y-auto pulpa-scrollbar scroll-smooth">
+    <!-- min-h-full + justify-end makes messages naturally push/flow upwards from the bottom -->
+    <div class="min-h-full flex flex-col justify-end max-w-3xl mx-auto w-full px-4 pt-6 pb-5 gap-6">
+        @for (var i = 0; i < Messages.Count; i++)
+        {
+            var msg = Messages[i];
+            var isLastAssistant = msg.Role == ChatRole.Assistant && i == Messages.Count - 1;
+            <MessageBubble @key="msg.Id"
+                           Message="msg"
+                           IsLastAssistantMessage="isLastAssistant" />
+        }
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired] public IReadOnlyList<ChatMessage> Messages { get; set; } = [];
+
+    private ElementReference _scrollContainerRef;
+    private int _lastMessageCount;
+    private int _lastTailLength;
+
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var tailLength = Messages.Count > 0 ? Messages[^1].Content.Length : 0;
+        if (firstRender || Messages.Count != _lastMessageCount || tailLength != _lastTailLength)
+        {
+            var smooth = !ChatState.IsStreaming && !firstRender;
+            _lastMessageCount = Messages.Count;
+            _lastTailLength = tailLength;
+            await JS.InvokeVoidAsync("pulpaChat.scrollToBottom", _scrollContainerRef, smooth);
+        }
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+}

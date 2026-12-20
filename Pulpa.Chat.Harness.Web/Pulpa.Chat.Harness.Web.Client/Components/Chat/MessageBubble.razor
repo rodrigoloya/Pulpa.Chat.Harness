@@ -1,0 +1,240 @@
+@inject ChatStateService ChatState
+@inject IJSRuntime JS
+
+@if (Message.Role == ChatRole.User)
+{
+    <!-- User message aligned right -->
+    <div class="flex flex-col items-end gap-1.5">
+        @if (Message.Attachments.Count > 0)
+        {
+            <div class="flex flex-wrap justify-end gap-1.5 max-w-[85%]">
+                @foreach (var att in Message.Attachments)
+                {
+                    <div class="inline-flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-zinc-200/70 dark:bg-zinc-800/90 border border-zinc-300/60 dark:border-zinc-700/70 text-xs text-zinc-800 dark:text-zinc-200">
+                        @if (att.Kind == AttachmentKind.Image && !string.IsNullOrEmpty(att.PreviewDataUrl))
+                        {
+                            <img src="@att.PreviewDataUrl" alt="@att.Name" class="w-7 h-7 rounded-md object-cover" />
+                        }
+                        else if (att.Kind == AttachmentKind.Canvas)
+                        {
+                            <i class="fa-solid fa-pen-ruler text-indigo-500"></i>
+                        }
+                        else
+                        {
+                            <i class="fa-regular fa-file-lines text-sky-500"></i>
+                        }
+                        <span class="font-medium truncate max-w-44">@att.Name</span>
+                    </div>
+                }
+            </div>
+        }
+
+        <div class="max-w-[85%] sm:max-w-[75%] rounded-2xl rounded-tr-sm px-4 py-2.5 bg-zinc-900 text-zinc-50 dark:bg-zinc-800 dark:text-zinc-100 shadow-xs text-sm leading-relaxed whitespace-pre-wrap break-words">
+            @Message.Content
+        </div>
+    </div>
+}
+else
+{
+    <!-- Assistant message aligned left (Gemini / ChatGPT clean open style) -->
+    <div class="group flex items-start gap-3.5">
+        <div class="w-7 h-7 rounded-xl shrink-0 mt-0.5 bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center text-white shadow-xs">
+            <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+        </div>
+
+        <div class="flex-1 min-w-0">
+            <div class="flex items-center gap-2 mb-1">
+                <span class="text-xs font-semibold text-zinc-800 dark:text-zinc-200">@Message.ModelUsed</span>
+                <span class="text-[10px] text-zinc-400 dark:text-zinc-500">
+                    @Message.CreatedAt.ToLocalTime().ToString("h:mm tt")
+                </span>
+            </div>
+
+            @if (string.IsNullOrEmpty(Message.Content) && Message.IsStreaming)
+            {
+                <div class="inline-flex items-center gap-1.5 py-2 text-xs text-zinc-400">
+                    <span class="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-bounce"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-violet-500 animate-bounce [animation-delay:120ms]"></span>
+                    <span class="w-1.5 h-1.5 rounded-full bg-fuchsia-500 animate-bounce [animation-delay:240ms]"></span>
+                </div>
+            }
+            else
+            {
+                <div class="pulpa-prose text-sm text-zinc-800 dark:text-zinc-200 leading-relaxed break-words">
+                    @foreach (var segment in ParseSegments(Message.Content))
+                    {
+                        @if (segment.IsCode)
+                        {
+                            <div class="my-3 rounded-xl overflow-hidden border border-zinc-800 bg-zinc-950 text-zinc-100">
+                                <div class="px-3.5 py-1.5 bg-zinc-900 border-b border-zinc-800 flex items-center justify-between text-[11px] text-zinc-400">
+                                    <span class="font-mono">@(string.IsNullOrWhiteSpace(segment.Language) ? "code" : segment.Language)</span>
+                                    <button type="button"
+                                            @onclick="() => CopyTextAsync(segment.Text)"
+                                            class="inline-flex items-center gap-1 text-zinc-400 hover:text-white transition-colors cursor-pointer">
+                                        <i class="fa-regular fa-copy text-[10px]"></i>
+                                        <span>Copy code</span>
+                                    </button>
+                                </div>
+                                <pre class="!m-0 !rounded-none !bg-transparent p-3.5 overflow-x-auto font-mono text-xs leading-relaxed"><code>@segment.Text</code></pre>
+                            </div>
+                        }
+                        else
+                        {
+                            @((MarkupString)ChatStateService.ConvertMarkdownLikeTextToHtml(segment.Text))
+                        }
+                    }
+
+                    @if (Message.IsStreaming)
+                    {
+                        <span class="pulpa-streaming-cursor"></span>
+                    }
+                </div>
+            }
+
+            <!-- Interactive Canvas Artifact Card -->
+            @if (!string.IsNullOrWhiteSpace(Message.CanvasArtifactId))
+            {
+                <div class="mt-3 p-3.5 rounded-2xl border border-indigo-500/30 bg-indigo-500/5 dark:bg-indigo-500/10 flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center shrink-0">
+                            <i class="fa-solid fa-file-signature text-sm"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 truncate">
+                                @(Message.CanvasArtifactTitle ?? "Canvas Document")
+                            </div>
+                            <div class="text-[11px] text-zinc-500 dark:text-zinc-400">
+                                Rich-text Canvas artifact · Editable &amp; A4 PDF ready
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-1.5">
+                        <button type="button"
+                                @onclick="() => ChatState.OpenCanvasArtifact(Message.CanvasArtifactId!, RightPanelTab.Canvas)"
+                                class="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium transition-colors cursor-pointer">
+                            Open Canvas
+                        </button>
+                        <button type="button"
+                                @onclick="() => ChatState.OpenCanvasArtifact(Message.CanvasArtifactId!, RightPanelTab.Pdf)"
+                                class="px-2.5 py-1.5 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer">
+                            <i class="fa-solid fa-file-pdf text-rose-500 mr-1"></i>PDF
+                        </button>
+                    </div>
+                </div>
+            }
+
+            <!-- Message action bar -->
+            @if (!Message.IsStreaming && !string.IsNullOrEmpty(Message.Content))
+            {
+                <div class="mt-2 flex items-center gap-1 opacity-80 sm:opacity-0 sm:group-hover:opacity-100 transition-opacity">
+                    <button type="button"
+                            @onclick="() => CopyTextAsync(Message.Content)"
+                            title="Copy response"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                        <i class="@(_copied ? "fa-solid fa-check text-emerald-500" : "fa-regular fa-copy")"></i>
+                        <span>@(_copied ? "Copied" : "Copy")</span>
+                    </button>
+
+                    <button type="button"
+                            @onclick="() => ChatState.OpenMessageInCanvas(Message, RightPanelTab.Canvas)"
+                            title="Edit in Canvas"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-pen-ruler"></i>
+                        <span>Open in Canvas</span>
+                    </button>
+
+                    <button type="button"
+                            @onclick="() => ChatState.OpenMessageInCanvas(Message, RightPanelTab.Pdf)"
+                            title="Preview as PDF"
+                            class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                        <i class="fa-solid fa-file-pdf"></i>
+                        <span>Export PDF</span>
+                    </button>
+
+                    @if (IsLastAssistantMessage)
+                    {
+                        <button type="button"
+                                @onclick="ChatState.RegenerateLastAssistantMessageAsync"
+                                title="Regenerate response"
+                                class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                            <i class="fa-solid fa-arrows-rotate"></i>
+                            <span>Regenerate</span>
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter, EditorRequired] public ChatMessage Message { get; set; } = default!;
+    [Parameter] public bool IsLastAssistantMessage { get; set; }
+
+    private bool _copied;
+
+    private sealed record ContentSegment(bool IsCode, string Language, string Text);
+
+    private async Task CopyTextAsync(string text)
+    {
+        var ok = await JS.InvokeAsync<bool>("pulpaChat.copyToClipboard", text);
+        if (ok)
+        {
+            _copied = true;
+            StateHasChanged();
+            await Task.Delay(1600);
+            _copied = false;
+            StateHasChanged();
+        }
+    }
+
+    private static List<ContentSegment> ParseSegments(string content)
+    {
+        var segments = new List<ContentSegment>();
+        if (string.IsNullOrEmpty(content))
+        {
+            return segments;
+        }
+
+        var lines = content.Replace("\r\n", "\n").Split('\n');
+        var buffer = new System.Text.StringBuilder();
+        var inCode = false;
+        var language = string.Empty;
+
+        foreach (var line in lines)
+        {
+            var trimmed = line.TrimStart();
+            if (trimmed.StartsWith("```"))
+            {
+                if (!inCode)
+                {
+                    if (buffer.Length > 0)
+                    {
+                        segments.Add(new ContentSegment(false, string.Empty, buffer.ToString()));
+                        buffer.Clear();
+                    }
+                    inCode = true;
+                    language = trimmed[3..].Trim();
+                }
+                else
+                {
+                    segments.Add(new ContentSegment(true, language, buffer.ToString().TrimEnd()));
+                    buffer.Clear();
+                    inCode = false;
+                    language = string.Empty;
+                }
+                continue;
+            }
+
+            buffer.AppendLine(line);
+        }
+
+        if (buffer.Length > 0)
+        {
+            segments.Add(new ContentSegment(inCode, language, inCode ? buffer.ToString().TrimEnd() : buffer.ToString()));
+        }
+
+        return segments;
+    }
+}

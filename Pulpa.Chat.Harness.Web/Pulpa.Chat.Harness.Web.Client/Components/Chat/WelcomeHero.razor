@@ -1,0 +1,73 @@
+@inject ChatStateService ChatState
+
+<div class="w-full max-w-3xl mx-auto px-4 flex flex-col items-center text-center select-none animate-fade-in">
+    <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/20 mb-5">
+        <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+    </div>
+
+    <h1 class="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+        What would you like to build or explore?
+    </h1>
+    <p class="mt-2 text-sm text-zinc-500 dark:text-zinc-400 max-w-lg">
+        Ask anything, use <span class="font-semibold text-zinc-700 dark:text-zinc-200">+</span> to attach content dynamically, co-edit in <span class="font-semibold text-indigo-500">Canvas</span>, or export deliverables to <span class="font-semibold text-rose-500">PDF</span>.
+    </p>
+
+    <!-- Starter prompt chips -->
+    <div class="mt-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-2xl text-left">
+        @foreach (var suggestion in StarterPrompts)
+        {
+            <button type="button"
+                    @onclick="() => RunStarterAsync(suggestion.Prompt)"
+                    class="group p-3.5 rounded-2xl border border-zinc-200/90 dark:border-zinc-800/90 bg-white/80 dark:bg-zinc-900/70 hover:bg-white dark:hover:bg-zinc-900 hover:border-indigo-500/40 dark:hover:border-indigo-500/40 shadow-2xs hover:shadow-md transition-all flex items-start gap-3 cursor-pointer">
+                <div class="w-8 h-8 rounded-xl shrink-0 flex items-center justify-center @suggestion.AccentClass">
+                    <i class="@suggestion.Icon text-xs"></i>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <div class="text-xs font-semibold text-zinc-800 dark:text-zinc-100 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                        @suggestion.Title
+                    </div>
+                    <div class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 line-clamp-1">
+                        @suggestion.Subtitle
+                    </div>
+                </div>
+            </button>
+        }
+    </div>
+</div>
+
+@code {
+    private sealed record StarterCard(string Title, string Subtitle, string Prompt, string Icon, string AccentClass);
+
+    private static readonly StarterCard[] StarterPrompts =
+    [
+        new(
+            "Draft a technical spec in Canvas",
+            "Create an editable rich-text architecture brief",
+            "Draft a clean technical specification document in Canvas for a modern Blazor Render Mode Auto application.",
+            "fa-solid fa-pen-ruler",
+            "bg-indigo-500/10 text-indigo-500"),
+        new(
+            "Generate an A4 PDF executive report",
+            "Build a deliverable ready for PDF preview & export",
+            "Create an executive product launch report ready for PDF export with key milestones and risks.",
+            "fa-solid fa-file-pdf",
+            "bg-rose-500/10 text-rose-500"),
+        new(
+            "Blazor InteractiveAuto streaming pattern",
+            "C# interface & component decoupling guide",
+            "Show me a clean C# Blazor InteractiveAuto streaming chat service pattern with Tailwind CSS 4.",
+            "fa-solid fa-code",
+            "bg-emerald-500/10 text-emerald-500"),
+        new(
+            "Brainstorm product UX improvements",
+            "Actionable ideas for conversational interfaces",
+            "Give me 5 high-impact UX details that make modern AI chat interfaces feel fast and intuitive.",
+            "fa-solid fa-lightbulb",
+            "bg-amber-500/10 text-amber-500")
+    ];
+
+    private async Task RunStarterAsync(string prompt)
+    {
+        await ChatState.SendMessageAsync(prompt);
+    }
+}

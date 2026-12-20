@@ -1,0 +1,130 @@
+@implements IDisposable
+@inject ChatStateService ChatState
+
+<div class="flex-1 min-h-0 overflow-y-auto pulpa-scrollbar p-4 flex flex-col gap-4">
+    <!-- Conversation stats card -->
+    <div class="p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-2.5">
+            Session Overview
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+            <div class="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Messages</div>
+                <div class="text-base font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
+                    @ChatState.ActiveConversation.Messages.Count
+                </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Total Words</div>
+                <div class="text-base font-semibold text-zinc-900 dark:text-zinc-100 mt-0.5">
+                    @TotalWords
+                </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Render Runtime</div>
+                <div class="text-xs font-semibold text-indigo-600 dark:text-indigo-400 mt-1">
+                    @(OperatingSystem.IsBrowser() ? "WebAssembly (Client)" : "Interactive Server")
+                </div>
+            </div>
+
+            <div class="p-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                <div class="text-[11px] text-zinc-500 dark:text-zinc-400">Active Model</div>
+                <div class="text-xs font-semibold text-zinc-900 dark:text-zinc-100 mt-1 truncate">
+                    @ChatState.CurrentModel.Name
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Active Plugins section -->
+    <div class="p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">
+        <div class="flex items-center justify-between mb-2.5">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                Workspace Plugins
+            </span>
+            <button type="button"
+                    @onclick="() => ChatState.SetPluginsModal(true)"
+                    class="text-[11px] font-medium text-indigo-500 hover:text-indigo-400 cursor-pointer">
+                Manage
+            </button>
+        </div>
+
+        <div class="flex flex-col gap-2">
+            @foreach (var plugin in ChatState.Plugins)
+            {
+                <div class="flex items-center justify-between gap-2 p-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-7 h-7 rounded-lg shrink-0 flex items-center justify-center border @plugin.AccentClass">
+                            <i class="@plugin.IconClass text-xs"></i>
+                        </div>
+                        <div class="min-w-0">
+                            <div class="text-xs font-medium text-zinc-900 dark:text-zinc-100 truncate">@plugin.Name</div>
+                            <div class="text-[10px] text-zinc-500 dark:text-zinc-400">@plugin.Category</div>
+                        </div>
+                    </div>
+
+                    <button type="button"
+                            @onclick="() => ChatState.TogglePluginAsync(plugin.Id)"
+                            class="w-9 h-5 rounded-full transition-colors p-0.5 cursor-pointer @(plugin.IsEnabled ? "bg-indigo-600" : "bg-zinc-300 dark:bg-zinc-700")">
+                        <span class="block w-4 h-4 rounded-full bg-white shadow-xs transition-transform @(plugin.IsEnabled ? "translate-x-4" : "translate-x-0")"></span>
+                    </button>
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Conversation Attachments gallery -->
+    <div class="p-3.5 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-zinc-50/70 dark:bg-zinc-950/60">
+        <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500 mb-2.5">
+            Shared Attachments (@AllAttachments.Count)
+        </div>
+
+        @if (AllAttachments.Count == 0)
+        {
+            <p class="text-xs text-zinc-500 dark:text-zinc-400">
+                No files or Canvas documents attached in this conversation yet. Use the <strong>+</strong> button in the composer to add content.
+            </p>
+        }
+        else
+        {
+            <div class="flex flex-col gap-1.5">
+                @foreach (var item in AllAttachments)
+                {
+                    <div class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-zinc-200/70 dark:border-zinc-800 text-xs">
+                        <span class="truncate font-medium text-zinc-800 dark:text-zinc-200">@item.Name</span>
+                        <span class="text-[10px] text-zinc-400 shrink-0">@item.FormattedSize</span>
+                    </div>
+                }
+            </div>
+        }
+    </div>
+</div>
+
+@code {
+    private int TotalWords =>
+        ChatState.ActiveConversation.Messages
+            .Sum(m => m.Content.Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).Length);
+
+    private List<ChatAttachment> AllAttachments =>
+        ChatState.ActiveConversation.Messages
+            .SelectMany(m => m.Attachments)
+            .ToList();
+
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+}

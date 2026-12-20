@@ -1,0 +1,43 @@
+@implements IDisposable
+@inject ChatStateService ChatState
+
+<section class="flex-1 min-h-0 flex flex-col relative overflow-hidden">
+    <!-- Top region: WelcomeHero when empty, upward-flowing MessageFeed once active -->
+    @if (!HasMessages)
+    {
+        <div class="flex-1 min-h-0 flex flex-col justify-end pb-6 overflow-y-auto pulpa-scrollbar transition-all duration-500 ease-out">
+            <WelcomeHero />
+        </div>
+    }
+    else
+    {
+        <MessageFeed Messages="ChatState.ActiveConversation.Messages" />
+    }
+
+    <!-- Persistent composer instance: smoothly glides from center to bottom dock -->
+    <div class="shrink-0 py-2.5 bg-gradient-to-t from-zinc-50 via-zinc-50/95 to-transparent dark:from-zinc-950 dark:via-zinc-950/95 dark:to-transparent transition-all duration-500 ease-out">
+        <ChatComposer />
+    </div>
+
+    <!-- Animated bottom flex spacer: flex-1 when empty (centers composer), collapses to 0 when chatting -->
+    <div class="transition-all duration-500 ease-out @(HasMessages ? "flex-[0_0_0px] h-0" : "flex-1 min-h-8")"></div>
+</section>
+
+@code {
+    private bool HasMessages => ChatState.ActiveConversation.Messages.Count > 0;
+
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+}

@@ -1,0 +1,43 @@
+@page "/"
+@page "/c/{ConversationId}"
+@rendermode InteractiveAuto
+@implements IDisposable
+@inject ChatStateService ChatState
+
+<PageTitle>@TitleText</PageTitle>
+
+<ChatShellLayout>
+    <ChatWorkspace />
+</ChatShellLayout>
+
+@code {
+    [Parameter] public string? ConversationId { get; set; }
+
+    private string TitleText =>
+        string.IsNullOrWhiteSpace(ChatState.ActiveConversation.Title) || ChatState.ActiveConversation.Title == "New Chat"
+            ? "Pulpa Chat"
+            : $"{ChatState.ActiveConversation.Title} · Pulpa Chat";
+
+    protected override void OnInitialized()
+    {
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (!string.IsNullOrWhiteSpace(ConversationId))
+        {
+            ChatState.SelectConversation(ConversationId);
+        }
+    }
+
+    private void HandleStateChanged()
+    {
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+}

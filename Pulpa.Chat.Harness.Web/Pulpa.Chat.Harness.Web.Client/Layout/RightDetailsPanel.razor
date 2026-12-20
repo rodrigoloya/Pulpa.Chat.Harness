@@ -1,0 +1,85 @@
+@inject ChatStateService ChatState
+
+<!-- Backdrop on smaller screens when right panel is open -->
+@if (ChatState.IsRightPanelOpen)
+{
+    <div class="fixed inset-0 bg-black/40 backdrop-blur-xs z-40 xl:hidden"
+         @onclick="ChatState.CloseRightPanel"></div>
+}
+
+<aside class="@PanelClasses">
+    @if (ChatState.IsRightPanelOpen)
+    {
+        <!-- Segmented top header -->
+        <div class="h-12 shrink-0 px-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-2 select-none">
+            <div class="inline-flex items-center p-0.5 rounded-xl bg-zinc-200/70 dark:bg-zinc-900 border border-zinc-200/80 dark:border-zinc-800">
+                <button type="button"
+                        @onclick="() => ChatState.OpenRightPanel(RightPanelTab.Canvas)"
+                        class="@GetTabClasses(RightPanelTab.Canvas)">
+                    <i class="fa-solid fa-pen-ruler text-[11px]"></i>
+                    <span>Canvas</span>
+                </button>
+                <button type="button"
+                        @onclick="() => ChatState.OpenRightPanel(RightPanelTab.Pdf)"
+                        class="@GetTabClasses(RightPanelTab.Pdf)">
+                    <i class="fa-solid fa-file-pdf text-[11px]"></i>
+                    <span>PDF</span>
+                </button>
+                <button type="button"
+                        @onclick="() => ChatState.OpenRightPanel(RightPanelTab.Details)"
+                        class="@GetTabClasses(RightPanelTab.Details)">
+                    <i class="fa-solid fa-sliders text-[11px]"></i>
+                    <span>Details</span>
+                </button>
+            </div>
+
+            <button type="button"
+                    @onclick="ChatState.CloseRightPanel"
+                    title="Close panel"
+                    class="w-8 h-8 rounded-lg inline-flex items-center justify-center text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-200/70 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                <i class="fa-solid fa-xmark text-sm"></i>
+            </button>
+        </div>
+
+        <!-- Active tab view -->
+        <div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+            @switch (ChatState.ActiveRightTab)
+            {
+                case RightPanelTab.Canvas:
+                    <CanvasEditorPanel />
+                    break;
+                case RightPanelTab.Pdf:
+                    <PdfPreviewPanel />
+                    break;
+                case RightPanelTab.Details:
+                    <ConversationDetailsPanel />
+                    break;
+            }
+        </div>
+    }
+</aside>
+
+@code {
+    private string PanelClasses
+    {
+        get
+        {
+            const string common = "flex flex-col shrink-0 bg-white dark:bg-zinc-900/95 transition-all duration-300 ease-out overflow-hidden";
+            if (!ChatState.IsRightPanelOpen)
+            {
+                return $"{common} w-0 border-l-0";
+            }
+
+            return $"{common} fixed inset-y-0 right-0 z-50 w-full sm:w-[440px] shadow-2xl xl:shadow-none xl:relative xl:z-20 xl:w-[450px] 2xl:w-[520px] border-l border-zinc-200/80 dark:border-zinc-800/80";
+        }
+    }
+
+    private string GetTabClasses(RightPanelTab tab)
+    {
+        var active = ChatState.ActiveRightTab == tab;
+        const string baseCss = "inline-flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-medium transition-all cursor-pointer";
+        return active
+            ? $"{baseCss} bg-white dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 shadow-2xs"
+            : $"{baseCss} text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200";
+    }
+}

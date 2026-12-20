@@ -1,0 +1,243 @@
+@inject ChatStateService ChatState
+@inject IJSRuntime JS
+
+<div class="w-full max-w-3xl mx-auto px-3 sm:px-4 z-20">
+    <!-- Hidden file input triggered cleanly by label in DynamicContentMenu -->
+    <InputFile id="@_fileInputId"
+               OnChange="HandleFilesSelectedAsync"
+               multiple
+               class="hidden" />
+
+    <div class="relative rounded-3xl border border-zinc-300/90 dark:border-zinc-800 bg-white dark:bg-zinc-900/95 shadow-lg shadow-zinc-900/5 dark:shadow-black/30 focus-within:border-indigo-500/70 dark:focus-within:border-indigo-500/60 transition-all">
+        <!-- Pending attachments & active context pills -->
+        @if (ChatState.PendingAttachments.Count > 0 || ChatState.EnabledPlugins.Count > 0)
+        {
+            <div class="px-3.5 pt-3 pb-1 flex flex-wrap items-center gap-1.5">
+                @foreach (var attachment in ChatState.PendingAttachments)
+                {
+                    <div class="inline-flex items-center gap-2 pl-2.5 pr-1.5 py-1 rounded-xl bg-zinc-100 dark:bg-zinc-800 border border-zinc-200 dark:border-zinc-700 text-xs text-zinc-800 dark:text-zinc-200 max-w-56">
+                        @if (attachment.Kind == AttachmentKind.Image && !string.IsNullOrEmpty(attachment.PreviewDataUrl))
+                        {
+                            <img src="@attachment.PreviewDataUrl" alt="@attachment.Name" class="w-5 h-5 rounded object-cover shrink-0" />
+                        }
+                        else if (attachment.Kind == AttachmentKind.Canvas)
+                        {
+                            <i class="fa-solid fa-pen-ruler text-indigo-500 text-[11px] shrink-0"></i>
+                        }
+                        else if (attachment.Kind == AttachmentKind.Code)
+                        {
+                            <i class="fa-solid fa-code text-emerald-500 text-[11px] shrink-0"></i>
+                        }
+                        else
+                        {
+                            <i class="fa-regular fa-file-lines text-sky-500 text-[11px] shrink-0"></i>
+                        }
+
+                        <span class="truncate font-medium">@attachment.Name</span>
+                        @if (!string.IsNullOrEmpty(attachment.FormattedSize))
+                        {
+                            <span class="text-[10px] text-zinc-400 shrink-0">@attachment.FormattedSize</span>
+                        }
+
+                        <button type="button"
+                                @onclick="() => ChatState.RemoveAttachment(attachment.Id)"
+                                title="Remove"
+                                class="w-5 h-5 rounded-lg inline-flex items-center justify-center text-zinc-400 hover:text-rose-500 hover:bg-zinc-200 dark:hover:bg-zinc-700 cursor-pointer shrink-0">
+                            <i class="fa-solid fa-xmark text-[10px]"></i>
+                        </button>
+                    </div>
+                }
+
+                @foreach (var plugin in ChatState.EnabledPlugins)
+                {
+                    <button type="button"
+                            @onclick="() => ChatState.TogglePluginAsync(plugin.Id)"
+                            title="Active plugin (click to disable)"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 border border-indigo-500/20 hover:bg-indigo-500/20 transition-colors cursor-pointer">
+                        <i class="@plugin.IconClass text-[10px]"></i>
+                        <span>@plugin.Name</span>
+                        <i class="fa-solid fa-xmark text-[9px] opacity-60"></i>
+                    </button>
+                }
+            </div>
+        }
+
+        <!-- Textarea input -->
+        <div class="px-4 pt-3 pb-1">
+            <textarea @ref="_textareaRef"
+                      rows="1"
+                      value="@ChatState.ComposerDraft"
+                      @oninput="HandleInputAsync"
+                      @onkeydown="HandleKeyDownAsync"
+                      placeholder="Ask Pulpa anything, or press + to add files, Canvas, code, or PDF workflows..."
+                      class="w-full resize-none bg-transparent text-sm text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 dark:placeholder-zinc-500 focus:outline-none leading-relaxed max-h-52 overflow-y-hidden"></textarea>
+        </div>
+
+        <!-- Bottom toolbar inside composer -->
+        <div class="px-3 pb-2.5 pt-1 flex items-center justify-between gap-2">
+            <!-- Left: Dynamic '+' button + quick shortcuts -->
+            <div class="relative flex items-center gap-1">
+                <button type="button"
+                        @onclick="TogglePlusMenu"
+                        title="Add content or tools"
+                        class="w-8 h-8 rounded-full inline-flex items-center justify-center border border-zinc-200 dark:border-zinc-700/80 bg-zinc-100/80 dark:bg-zinc-800/90 text-zinc-700 dark:text-zinc-200 hover:bg-zinc-200 dark:hover:bg-zinc-700 transition-all cursor-pointer @(_isPlusMenuOpen ? "rotate-45 bg-indigo-500/15 border-indigo-500/40 text-indigo-500" : "")">
+                    <i class="fa-solid fa-plus text-xs"></i>
+                </button>
+
+                <DynamicContentMenu IsOpen="_isPlusMenuOpen"
+                                    FileInputId="@_fileInputId"
+                                    OnClose="() => _isPlusMenuOpen = false"
+                                    OnActionSelected="HandleDynamicActionAsync" />
+
+                <button type="button"
+                        @onclick="ChatState.AttachActiveCanvasToComposer"
+                        title="Attach active Canvas document to message"
+                        class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                    <i class="fa-solid fa-pen-ruler text-[10px]"></i>
+                    <span>Attach Canvas</span>
+                </button>
+            </div>
+
+            <!-- Right: Character hint & Send / Stop button -->
+            <div class="flex items-center gap-2">
+                <span class="hidden md:inline text-[11px] text-zinc-400 dark:text-zinc-500 select-none">
+                    Enter to send · Shift+Enter new line
+                </span>
+
+                @if (ChatState.IsStreaming)
+                {
+                    <button type="button"
+                            @onclick="ChatState.StopStreaming"
+                            title="Stop generating"
+                            class="w-9 h-9 rounded-full bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 inline-flex items-center justify-center shadow-sm hover:opacity-90 transition-opacity cursor-pointer">
+                        <i class="fa-solid fa-stop text-xs"></i>
+                    </button>
+                }
+                else
+                {
+                    var canSend = !string.IsNullOrWhiteSpace(ChatState.ComposerDraft) || ChatState.PendingAttachments.Count > 0;
+                    <button type="button"
+                            disabled="@(!canSend)"
+                            @onclick="SubmitAsync"
+                            title="Send message"
+                            class="w-9 h-9 rounded-full inline-flex items-center justify-center transition-all @(canSend ? "bg-indigo-600 hover:bg-indigo-500 text-white shadow-sm cursor-pointer" : "bg-zinc-200 dark:bg-zinc-800 text-zinc-400 dark:text-zinc-600 cursor-not-allowed")">
+                        <i class="fa-solid fa-arrow-up text-xs"></i>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-1.5 text-center text-[11px] text-zinc-400 dark:text-zinc-500 select-none">
+        Pulpa Chat runs on Blazor InteractiveAuto · Verify important outputs in Canvas &amp; PDF Studio.
+    </div>
+</div>
+
+@code {
+    private readonly string _fileInputId = $"pulpa-file-{Guid.NewGuid():N}";
+    private ElementReference _textareaRef;
+    private bool _isPlusMenuOpen;
+
+    private void TogglePlusMenu() => _isPlusMenuOpen = !_isPlusMenuOpen;
+
+    private async Task HandleInputAsync(ChangeEventArgs e)
+    {
+        ChatState.ComposerDraft = e.Value?.ToString() ?? string.Empty;
+        await JS.InvokeVoidAsync("pulpaChat.autoResizeTextarea", _textareaRef, 200);
+    }
+
+    private async Task HandleKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && !e.ShiftKey)
+        {
+            await SubmitAsync();
+        }
+    }
+
+    private async Task SubmitAsync()
+    {
+        if (ChatState.IsStreaming) return;
+        if (string.IsNullOrWhiteSpace(ChatState.ComposerDraft) && ChatState.PendingAttachments.Count == 0)
+        {
+            return;
+        }
+
+        _isPlusMenuOpen = false;
+        await JS.InvokeVoidAsync("pulpaChat.resetTextareaHeight", _textareaRef);
+        await ChatState.SendMessageAsync();
+    }
+
+    private async Task HandleDynamicActionAsync(ComposerActionType actionType)
+    {
+        switch (actionType)
+        {
+            case ComposerActionType.CreateCanvas:
+                ChatState.CreateNewCanvasDocument();
+                break;
+
+            case ComposerActionType.InsertCodeBlock:
+                var snippet = string.IsNullOrWhiteSpace(ChatState.ComposerDraft)
+                    ? "Please review this code snippet:\n```csharp\n// Paste or write your C# / Blazor code here\n\n```"
+                    : ChatState.ComposerDraft + "\n```csharp\n\n```";
+                ChatState.ComposerDraft = snippet;
+                await JS.InvokeVoidAsync("pulpaChat.autoResizeTextarea", _textareaRef, 200);
+                break;
+
+            case ComposerActionType.GeneratePdfReport:
+                var pdfPlugin = ChatState.Plugins.FirstOrDefault(p => p.Id == "pdf-studio");
+                if (pdfPlugin is { IsEnabled: false })
+                {
+                    await ChatState.TogglePluginAsync(pdfPlugin.Id);
+                }
+                ChatState.ComposerDraft = "Draft a structured executive project report ready for A4 PDF export on: ";
+                await JS.InvokeVoidAsync("pulpaChat.autoResizeTextarea", _textareaRef, 200);
+                break;
+
+            case ComposerActionType.ManagePlugins:
+                ChatState.SetPluginsModal(true);
+                break;
+        }
+    }
+
+    private async Task HandleFilesSelectedAsync(InputFileChangeEventArgs e)
+    {
+        const long maxPreviewBytes = 2 * 1024 * 1024; // 2 MB safe preview threshold
+
+        foreach (var file in e.GetMultipleFiles(maximumFileCount: 6))
+        {
+            var isImage = file.ContentType.StartsWith("image/", StringComparison.OrdinalIgnoreCase);
+            var isCode = file.Name.EndsWith(".cs", StringComparison.OrdinalIgnoreCase)
+                         || file.Name.EndsWith(".razor", StringComparison.OrdinalIgnoreCase)
+                         || file.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase)
+                         || file.Name.EndsWith(".js", StringComparison.OrdinalIgnoreCase)
+                         || file.Name.EndsWith(".ts", StringComparison.OrdinalIgnoreCase)
+                         || file.Name.EndsWith(".css", StringComparison.OrdinalIgnoreCase);
+
+            string? previewDataUrl = null;
+            if (isImage && file.Size <= maxPreviewBytes)
+            {
+                try
+                {
+                    await using var stream = file.OpenReadStream(maxPreviewBytes);
+                    using var ms = new MemoryStream();
+                    await stream.CopyToAsync(ms);
+                    var base64 = Convert.ToBase64String(ms.ToArray());
+                    previewDataUrl = $"data:{file.ContentType};base64,{base64}";
+                }
+                catch
+                {
+                    // Skip thumbnail if stream exceeds limits
+                }
+            }
+
+            ChatState.AddAttachment(new ChatAttachment
+            {
+                Name = file.Name,
+                ContentType = string.IsNullOrWhiteSpace(file.ContentType) ? "application/octet-stream" : file.ContentType,
+                SizeBytes = file.Size,
+                PreviewDataUrl = previewDataUrl,
+                Kind = isImage ? AttachmentKind.Image : isCode ? AttachmentKind.Code : AttachmentKind.File
+            });
+        }
+    }
+}

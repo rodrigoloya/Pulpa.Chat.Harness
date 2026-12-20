@@ -1,0 +1,184 @@
+@inject ChatStateService ChatState
+
+<header class="h-12 shrink-0 border-b border-zinc-200/80 dark:border-zinc-800/80 bg-white/85 dark:bg-zinc-950/85 backdrop-blur-md px-3 flex items-center justify-between gap-2 z-30 select-none">
+    <!-- Left controls: sidebar toggle + brand + model picker -->
+    <div class="flex items-center gap-1.5 min-w-0">
+        <!-- Mobile sidebar button -->
+        <button type="button"
+                @onclick="() => ChatState.SetMobileLeftDrawer(true)"
+                title="Open navigation"
+                class="lg:hidden inline-flex items-center justify-center w-8 h-8 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
+            <i class="fa-solid fa-bars text-sm"></i>
+        </button>
+
+        <!-- Desktop sidebar collapse toggle -->
+        <button type="button"
+                @onclick="ChatState.ToggleLeftSidebar"
+                title="@(ChatState.IsLeftSidebarCollapsed ? "Expand sidebar" : "Collapse sidebar")"
+                class="hidden lg:inline-flex items-center justify-center w-8 h-8 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <line x1="9" y1="3" x2="9" y2="21" />
+            </svg>
+        </button>
+
+        <!-- Brand badge -->
+        <div class="flex items-center gap-2 pl-1 pr-1.5">
+            <div class="w-6 h-6 rounded-lg bg-gradient-to-br from-indigo-500 via-violet-500 to-fuchsia-500 flex items-center justify-center text-white shadow-sm">
+                <i class="fa-solid fa-wand-magic-sparkles text-[10px]"></i>
+            </div>
+            <span class="hidden sm:inline font-semibold text-sm tracking-tight text-zinc-900 dark:text-zinc-100">Pulpa</span>
+        </div>
+
+        <!-- Model selector dropdown -->
+        <div class="relative">
+            <button type="button"
+                    @onclick="ToggleModelMenu"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-200 hover:bg-zinc-100 dark:hover:bg-zinc-800/90 border border-transparent hover:border-zinc-200 dark:hover:border-zinc-700/80 transition-all cursor-pointer">
+                <span>@ChatState.CurrentModel.Name</span>
+                <span class="hidden md:inline-flex px-1.5 py-0.2 rounded text-[10px] font-semibold bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
+                    @ChatState.CurrentModel.Badge
+                </span>
+                <i class="fa-solid fa-chevron-down text-[10px] text-zinc-400"></i>
+            </button>
+
+            @if (_isModelMenuOpen)
+            {
+                <div class="fixed inset-0 z-40" @onclick="CloseModelMenu"></div>
+                <div class="absolute left-0 mt-1.5 w-72 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-xl p-1.5 z-50">
+                    <div class="px-2.5 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                        Select Model
+                    </div>
+                    @foreach (var modelItem in ChatState.AvailableModels)
+                    {
+                        var isSelected = modelItem.Id == ChatState.CurrentModel.Id;
+                        <button type="button"
+                                @onclick="() => PickModel(modelItem.Id)"
+                                class="w-full text-left px-2.5 py-2 rounded-xl flex items-start justify-between gap-2 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
+                            <div class="min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span class="text-xs font-semibold text-zinc-900 dark:text-zinc-100">@modelItem.Name</span>
+                                    <span class="px-1.5 py-0.5 rounded-md text-[10px] font-medium bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">@modelItem.Badge</span>
+                                </div>
+                                <p class="text-[11px] text-zinc-500 dark:text-zinc-400 mt-0.5 leading-snug">@modelItem.Tagline</p>
+                            </div>
+                            @if (isSelected)
+                            {
+                                <i class="fa-solid fa-check text-xs text-indigo-500 mt-1"></i>
+                            }
+                        </button>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+
+    <!-- Center: Active conversation title (click to rename) -->
+    <div class="hidden md:flex items-center justify-center min-w-0 max-w-md flex-1">
+        @if (_isEditingTitle)
+        {
+            <input type="text"
+                   @bind="_draftTitle"
+                   @bind:event="oninput"
+                   @onblur="CommitTitleAsync"
+                   @onkeydown="HandleTitleKeyDownAsync"
+                   class="w-64 px-2.5 py-1 text-xs font-medium text-center rounded-lg bg-zinc-100 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100 border border-indigo-500 focus:outline-none" />
+        }
+        else
+        {
+            <button type="button"
+                    @onclick="BeginEditTitle"
+                    title="Click to rename conversation"
+                    class="group inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-600 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/70 truncate max-w-full transition-colors cursor-pointer">
+                <span class="truncate">@ChatState.ActiveConversation.Title</span>
+                <i class="fa-solid fa-pen text-[9px] opacity-0 group-hover:opacity-60 transition-opacity"></i>
+            </button>
+        }
+    </div>
+
+    <!-- Right controls: runtime pill, quick actions, theme toggle, details panel toggle -->
+    <div class="flex items-center gap-1">
+        <!-- InteractiveAuto live runtime badge -->
+        <span title="Blazor InteractiveAuto active runtime"
+              class="hidden xl:inline-flex items-center gap-1.5 px-2 py-0.5 mr-1 rounded-full text-[10px] font-medium border border-zinc-200 dark:border-zinc-800 bg-zinc-100/70 dark:bg-zinc-900 text-zinc-500 dark:text-zinc-400">
+            <span class="w-1.5 h-1.5 rounded-full @(OperatingSystem.IsBrowser() ? "bg-emerald-500" : "bg-indigo-500")"></span>
+            @(OperatingSystem.IsBrowser() ? "Auto · WASM" : "Auto · Server")
+        </span>
+
+        <!-- Quick open Canvas button -->
+        <button type="button"
+                @onclick="() => ChatState.ToggleRightPanel(RightPanelTab.Canvas)"
+                title="Toggle Canvas editor"
+                class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium transition-colors cursor-pointer @(ChatState.IsRightPanelOpen && ChatState.ActiveRightTab == RightPanelTab.Canvas ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 border border-indigo-500/30" : "text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80")">
+            <i class="fa-solid fa-pen-ruler text-xs"></i>
+            <span>Canvas</span>
+        </button>
+
+        <!-- Theme toggle -->
+        <button type="button"
+                @onclick="ChatState.ToggleThemeAsync"
+                title="@(ChatState.Settings.IsDarkMode ? "Switch to light mode" : "Switch to dark mode")"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
+            @if (ChatState.Settings.IsDarkMode)
+            {
+                <i class="fa-regular fa-sun text-sm"></i>
+            }
+            else
+            {
+                <i class="fa-regular fa-moon text-sm"></i>
+            }
+        </button>
+
+        <!-- Right details panel toggle -->
+        <button type="button"
+                @onclick="() => ChatState.ToggleRightPanel()"
+                title="@(ChatState.IsRightPanelOpen ? "Close details panel" : "Open details & workspace panel")"
+                class="inline-flex items-center justify-center w-8 h-8 rounded-lg transition-colors cursor-pointer @(ChatState.IsRightPanelOpen ? "bg-zinc-200/80 dark:bg-zinc-800 text-zinc-900 dark:text-zinc-100" : "text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800/80")">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="3" />
+                <line x1="15" y1="3" x2="15" y2="21" />
+            </svg>
+        </button>
+    </div>
+</header>
+
+@code {
+    private bool _isModelMenuOpen;
+    private bool _isEditingTitle;
+    private string _draftTitle = string.Empty;
+
+    private void ToggleModelMenu() => _isModelMenuOpen = !_isModelMenuOpen;
+
+    private void CloseModelMenu() => _isModelMenuOpen = false;
+
+    private void PickModel(string modelId)
+    {
+        ChatState.SelectModel(modelId);
+        _isModelMenuOpen = false;
+    }
+
+    private void BeginEditTitle()
+    {
+        _draftTitle = ChatState.ActiveConversation.Title;
+        _isEditingTitle = true;
+    }
+
+    private async Task CommitTitleAsync()
+    {
+        if (!_isEditingTitle) return;
+        _isEditingTitle = false;
+        await ChatState.RenameConversationAsync(ChatState.ActiveConversation.Id, _draftTitle);
+    }
+
+    private async Task HandleTitleKeyDownAsync(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            await CommitTitleAsync();
+        }
+        else if (e.Key == "Escape")
+        {
+            _isEditingTitle = false;
+        }
+    }
+}

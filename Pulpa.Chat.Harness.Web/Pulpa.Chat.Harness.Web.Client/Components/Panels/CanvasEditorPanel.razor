@@ -1,0 +1,217 @@
+@implements IDisposable
+@inject ChatStateService ChatState
+
+<div class="flex-1 min-h-0 flex flex-col overflow-hidden">
+    <!-- Document selector & title header -->
+    <div class="px-4 py-3 border-b border-zinc-200/80 dark:border-zinc-800/80 flex flex-col gap-2 shrink-0">
+        <div class="flex items-center justify-between gap-2">
+            <input type="text"
+                   value="@_title"
+                   @oninput="HandleTitleInputAsync"
+                   placeholder="Document title..."
+                   class="flex-1 min-w-0 bg-transparent text-sm font-semibold text-zinc-900 dark:text-zinc-100 placeholder-zinc-400 focus:outline-none border-b border-transparent focus:border-indigo-500 pb-0.5" />
+
+            <button type="button"
+                    @onclick="CreateBlankCanvas"
+                    title="New blank Canvas"
+                    class="inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[11px] font-medium text-zinc-600 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800 transition-colors cursor-pointer">
+                <i class="fa-solid fa-plus text-[10px]"></i>
+                <span>New</span>
+            </button>
+        </div>
+
+        @if (ChatState.Artifacts.Count > 1)
+        {
+            <div class="flex items-center gap-1 overflow-x-auto pulpa-scrollbar pb-0.5">
+                @foreach (var doc in ChatState.Artifacts.Take(6))
+                {
+                    var isCurrent = doc.Id == ChatState.ActiveCanvas.Id;
+                    <button type="button"
+                            @onclick="() => SwitchArtifactAsync(doc.Id)"
+                            class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap transition-colors cursor-pointer @(isCurrent ? "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-medium" : "text-zinc-500 hover:bg-zinc-100 dark:hover:bg-zinc-800")">
+                        @doc.Title
+                    </button>
+                }
+            </div>
+        }
+    </div>
+
+    <!-- Blazorise RichTextEdit workspace -->
+    <div class="flex-1 min-h-0 overflow-y-auto pulpa-scrollbar pulpa-richtext bg-white dark:bg-zinc-950/60">
+        <RichTextEdit @ref="_editorRef"
+                      Theme="RichTextEditTheme.Snow"
+                      PlaceHolder="Write, edit, or format your Canvas document..."
+                      ContentChanged="HandleEditorContentChangedAsync">
+            <Editor>
+                @((MarkupString)ChatState.ActiveCanvas.HtmlContent)
+            </Editor>
+            <Toolbar>
+                <RichTextEditToolbarGroup>
+                    <RichTextEditToolbarSelect Action="RichTextEditAction.Header">
+                        <RichTextEditToolbarSelectItem Selected />
+                        <RichTextEditToolbarSelectItem Value="1">Heading 1</RichTextEditToolbarSelectItem>
+                        <RichTextEditToolbarSelectItem Value="2">Heading 2</RichTextEditToolbarSelectItem>
+                        <RichTextEditToolbarSelectItem Value="3">Heading 3</RichTextEditToolbarSelectItem>
+                    </RichTextEditToolbarSelect>
+                </RichTextEditToolbarGroup>
+                <RichTextEditToolbarGroup>
+                    <RichTextEditToolbarButton Action="RichTextEditAction.Bold" />
+                    <RichTextEditToolbarButton Action="RichTextEditAction.Italic" />
+                    <RichTextEditToolbarButton Action="RichTextEditAction.Underline" />
+                    <RichTextEditToolbarButton Action="RichTextEditAction.Strike" />
+                </RichTextEditToolbarGroup>
+                <RichTextEditToolbarGroup>
+                    <RichTextEditToolbarButton Action="RichTextEditAction.List" Value="ordered" />
+                    <RichTextEditToolbarButton Action="RichTextEditAction.List" Value="bullet" />
+                    <RichTextEditToolbarButton Action="RichTextEditAction.Blockquote" />
+                    <RichTextEditToolbarButton Action="RichTextEditAction.CodeBlock" />
+                </RichTextEditToolbarGroup>
+                <RichTextEditToolbarGroup>
+                    <RichTextEditToolbarButton Action="RichTextEditAction.Clean" />
+                </RichTextEditToolbarGroup>
+            </Toolbar>
+        </RichTextEdit>
+    </div>
+
+    <!-- Footer status & actions -->
+    <div class="px-4 py-2.5 border-t border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-50/80 dark:bg-zinc-900 flex items-center justify-between gap-2 shrink-0">
+        <div class="text-[11px] text-zinc-500 dark:text-zinc-400">
+            <span>@WordCount words</span>
+            <span class="mx-1">·</span>
+            <span>Auto-saved</span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+            <button type="button"
+                    @onclick="SendCanvasToChat"
+                    class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-zinc-300 dark:border-zinc-700 hover:bg-zinc-200/60 dark:hover:bg-zinc-800 text-xs font-medium text-zinc-700 dark:text-zinc-200 transition-colors cursor-pointer">
+                <i class="fa-solid fa-paperclip text-[10px]"></i>
+                <span>Attach to Chat</span>
+            </button>
+
+            <button type="button"
+                    @onclick="() => ChatState.OpenRightPanel(RightPanelTab.Pdf)"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium shadow-2xs transition-colors cursor-pointer">
+                <i class="fa-solid fa-file-pdf text-[11px]"></i>
+                <span>Preview PDF</span>
+            </button>
+        </div>
+    </div>
+</div>
+
+@code {
+    private RichTextEdit? _editorRef;
+    private string _loadedArtifactId = string.Empty;
+    private string _title = string.Empty;
+    private bool _suppressEditorSync;
+
+    private int WordCount
+    {
+        get
+        {
+            var plain = System.Text.RegularExpressions.Regex.Replace(
+                ChatState.ActiveCanvas.HtmlContent ?? string.Empty,
+                "<.*?>",
+                " ");
+            return plain.Split([' ', '\r', '\n', '\t'], StringSplitOptions.RemoveEmptyEntries).Length;
+        }
+    }
+
+    protected override void OnInitialized()
+    {
+        _title = ChatState.ActiveCanvas.Title;
+        _loadedArtifactId = ChatState.ActiveCanvas.Id;
+        ChatState.OnChange += HandleStateChanged;
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var active = ChatState.ActiveCanvas;
+        if (_editorRef is not null && active.Id != _loadedArtifactId)
+        {
+            _loadedArtifactId = active.Id;
+            _title = active.Title;
+            _suppressEditorSync = true;
+            try
+            {
+                await _editorRef.SetHtmlAsync(active.HtmlContent);
+            }
+            catch
+            {
+                // Ignore if Quill hasn't finished dynamic script initialization yet
+            }
+            finally
+            {
+                _suppressEditorSync = false;
+            }
+            StateHasChanged();
+        }
+    }
+
+    private async Task HandleTitleInputAsync(ChangeEventArgs e)
+    {
+        _title = e.Value?.ToString() ?? string.Empty;
+        await ChatState.UpdateActiveCanvasAsync(_title, ChatState.ActiveCanvas.HtmlContent);
+    }
+
+    private async Task HandleEditorContentChangedAsync()
+    {
+        if (_editorRef is null || _suppressEditorSync)
+        {
+            return;
+        }
+
+        try
+        {
+            var html = await _editorRef.GetHtmlAsync();
+            await ChatState.UpdateActiveCanvasAsync(_title, html);
+        }
+        catch
+        {
+            // Ignore transient JS interop race
+        }
+    }
+
+    private async Task SwitchArtifactAsync(string artifactId)
+    {
+        ChatState.OpenCanvasArtifact(artifactId, RightPanelTab.Canvas);
+        if (_editorRef is not null)
+        {
+            _loadedArtifactId = ChatState.ActiveCanvas.Id;
+            _title = ChatState.ActiveCanvas.Title;
+            _suppressEditorSync = true;
+            try
+            {
+                await _editorRef.SetHtmlAsync(ChatState.ActiveCanvas.HtmlContent);
+            }
+            finally
+            {
+                _suppressEditorSync = false;
+            }
+        }
+    }
+
+    private void CreateBlankCanvas()
+    {
+        ChatState.CreateNewCanvasDocument();
+    }
+
+    private void SendCanvasToChat()
+    {
+        ChatState.AttachActiveCanvasToComposer();
+    }
+
+    private void HandleStateChanged()
+    {
+        if (ChatState.ActiveCanvas.Id == _loadedArtifactId && _title != ChatState.ActiveCanvas.Title)
+        {
+            _title = ChatState.ActiveCanvas.Title;
+        }
+        _ = InvokeAsync(StateHasChanged);
+    }
+
+    public void Dispose()
+    {
+        ChatState.OnChange -= HandleStateChanged;
+    }
+}

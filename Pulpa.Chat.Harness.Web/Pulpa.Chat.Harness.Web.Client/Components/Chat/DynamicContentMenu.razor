@@ -1,0 +1,104 @@
+@inject ChatStateService ChatState
+
+@if (IsOpen)
+{
+    <!-- Click-away backdrop -->
+    <div class="fixed inset-0 z-40" @onclick="OnClose"></div>
+
+    <!-- Popover menu anchored above the '+' button -->
+    <div class="absolute bottom-full left-0 mb-2.5 w-80 rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 shadow-2xl p-2 z-50 select-none">
+        <div class="px-2.5 py-1.5 flex items-center justify-between">
+            <span class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                Add Dynamic Content
+            </span>
+            <span class="text-[10px] text-zinc-400">Workspace Tools</span>
+        </div>
+
+        <div class="flex flex-col gap-0.5">
+            @foreach (var item in ChatState.ComposerActions)
+            {
+                @if (item.ActionType == ComposerActionType.UploadFile)
+                {
+                    <label for="@FileInputId"
+                           @onclick="OnClose"
+                           class="w-full px-2.5 py-2 rounded-xl flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer">
+                        <div class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center @item.IconAccentClass">
+                            <i class="@item.IconClass text-xs"></i>
+                        </div>
+                        <div class="min-w-0 flex-1 text-left">
+                            <div class="text-xs font-medium text-zinc-900 dark:text-zinc-100">@item.Label</div>
+                            <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">@item.Description</div>
+                        </div>
+                    </label>
+                }
+                else
+                {
+                    <button type="button"
+                            @onclick="() => HandleActionClickAsync(item)"
+                            class="w-full px-2.5 py-2 rounded-xl flex items-center gap-3 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer text-left">
+                        <div class="w-8 h-8 rounded-lg shrink-0 flex items-center justify-center @item.IconAccentClass">
+                            <i class="@item.IconClass text-xs"></i>
+                        </div>
+                        <div class="min-w-0 flex-1">
+                            <div class="flex items-center gap-1.5">
+                                <span class="text-xs font-medium text-zinc-900 dark:text-zinc-100">@item.Label</span>
+                                @if (!string.IsNullOrWhiteSpace(item.Badge))
+                                {
+                                    <span class="px-1.5 py-0.2 rounded text-[9px] font-semibold bg-zinc-100 dark:bg-zinc-800 text-zinc-600 dark:text-zinc-300">
+                                        @item.Badge
+                                    </span>
+                                }
+                            </div>
+                            <div class="text-[11px] text-zinc-500 dark:text-zinc-400 truncate">@item.Description</div>
+                        </div>
+                    </button>
+                }
+            }
+        </div>
+
+        <!-- Inline quick plugin toggles -->
+        <div class="mt-1.5 pt-1.5 border-t border-zinc-200/80 dark:border-zinc-800/80">
+            <div class="px-2.5 py-1 flex items-center justify-between">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-zinc-400 dark:text-zinc-500">
+                    Quick Plugins
+                </span>
+                <button type="button"
+                        @onclick="OpenAllPluginsAsync"
+                        class="text-[11px] font-medium text-indigo-500 hover:text-indigo-400 cursor-pointer">
+                    View all
+                </button>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5 px-2 py-1">
+                @foreach (var plugin in ChatState.Plugins.Take(4))
+                {
+                    <button type="button"
+                            @onclick="() => ChatState.TogglePluginAsync(plugin.Id)"
+                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium border transition-all cursor-pointer @(plugin.IsEnabled ? "bg-indigo-500/15 border-indigo-500/40 text-indigo-600 dark:text-indigo-300" : "bg-zinc-100/80 dark:bg-zinc-800/70 border-zinc-200 dark:border-zinc-700/70 text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-200")">
+                        <i class="@plugin.IconClass text-[10px]"></i>
+                        <span>@plugin.Name</span>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter] public bool IsOpen { get; set; }
+    [Parameter] public string FileInputId { get; set; } = string.Empty;
+    [Parameter] public EventCallback OnClose { get; set; }
+    [Parameter] public EventCallback<ComposerActionType> OnActionSelected { get; set; }
+
+    private async Task HandleActionClickAsync(ComposerActionItem item)
+    {
+        await OnClose.InvokeAsync();
+        await OnActionSelected.InvokeAsync(item.ActionType);
+    }
+
+    private async Task OpenAllPluginsAsync()
+    {
+        await OnClose.InvokeAsync();
+        ChatState.SetPluginsModal(true);
+    }
+}
